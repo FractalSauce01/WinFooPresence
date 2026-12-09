@@ -1,0 +1,41 @@
+{
+  "manifest_version": 3,
+  "name": "WinFooPresence Connector",
+  "version": "1.2.0",
+  "description": "Sends what plays on YouTube, SoundCloud and Mixcloud to WinFooPresence on this PC, for your Discord status.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "WinFooPresence Connector settings",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "permissions": ["storage", "contextMenus"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "content_scripts": [
+    {
+      "matches": ["*://www.youtube.com/*", "*://soundcloud.com/*", "*://www.mixcloud.com/*"],
+      "js": ["page.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["*://www.youtube.com/*", "*://soundcloud.com/*", "*://www.mixcloud.com/*"],
+      "js": ["relay.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

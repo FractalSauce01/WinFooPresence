@@ -1,0 +1,14 @@
+# Build output
+*.exe
+*.res
+/dist/
+
+# Files the programs write next to themselves when run from this folder
+settings.ini
+settings-help.txt
+*.log
+*-covers.txt
+*-covers.txt.tmp
+nowplaying.txt
+nowplaying.txt.tmp
+*-np.mrc
