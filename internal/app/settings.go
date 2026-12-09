@@ -270,7 +270,7 @@ np_format
   Example:
     np_format = Now playing through {source}: <{artist} - >{title} [{album}] ({bitrate} kbps/{type}) - {elapsed}</{length}>< - {link}>
   gives:
-    Now playing through {{player}}: WING - Dopamine [Dopamine] (1411 kbps/FLAC) - 0:04/2:08
+    Now playing through {{player}}: Artist - Song Title [Album] (bitrate/codec) - Elapsed Time/Total Time
 @mirc|  For the other PC's music, /np shows the line that PC writes, so set np_format there too.
 @winamp|  Winamp: with VBR files the bitrate can change while the song plays.
 
