@@ -17,7 +17,7 @@ All three have the same features and share one browser extension. Only one of th
 
 ## Features
 
-- Winamp (tested with 5.66) and foobar2000 (tested with v2.25.6)
+- Winamp (tested with 5.66 and 5.9.2) and foobar2000 (tested with v2.25.6)
 - YouTube, SoundCloud and Mixcloud in Edge or Chrome, through the included **WinFooPresence Connector** extension
 - Album covers from Discogs, MusicBrainz, Deezer and iTunes, with strict matching and a local cache
 - `/np` for mIRC, with your own line format, including the music on another PC through a shared folder
