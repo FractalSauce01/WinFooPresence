@@ -95,15 +95,16 @@ type msgT struct {
 }
 
 var (
-	statusMu   sync.Mutex
-	statusText = "Starting…"
-	nid        notifyIconData
-	quitCh     = make(chan struct{})
-	doneCh     = make(chan struct{})
-	quitOnce   sync.Once
-	restarting bool
-	taskbarMsg uintptr
-	edition    Edition // which program this is; set by Run
+	statusMu    sync.Mutex
+	statusText  = "Starting…"
+	otherPCText string // what plays on the other PC; see setOtherPC
+	nid         notifyIconData
+	quitCh      = make(chan struct{})
+	doneCh      = make(chan struct{})
+	quitOnce    sync.Once
+	restarting  bool
+	taskbarMsg  uintptr
+	edition     Edition // which program this is; set by Run
 )
 
 func setStatus(s string) {
@@ -115,7 +116,37 @@ func setStatus(s string) {
 		return
 	}
 	log.Println("Status:", s)
-	tip := appName + "\n" + s
+	updateTip()
+}
+
+// setOtherPC sets what plays on the other PC (np_server_file), shown in the tray menu
+// and tooltip while nothing plays here. "" = nothing.
+func setOtherPC(s string) {
+	statusMu.Lock()
+	changed := s != otherPCText
+	otherPCText = s
+	statusMu.Unlock()
+	if !changed {
+		return
+	}
+	if s != "" {
+		log.Println("Other PC plays:", s)
+	}
+	updateTip()
+}
+
+func getOtherPC() string {
+	statusMu.Lock()
+	defer statusMu.Unlock()
+	return otherPCText
+}
+
+// updateTip shows the status (and the other PC's music) as the tray icon's tooltip.
+func updateTip() {
+	tip := appName + "\n" + getStatus()
+	if o := getOtherPC(); o != "" {
+		tip += "\nOther PC: " + o
+	}
 	u, _ := syscall.UTF16FromString(tip)
 	if len(u) > 127 {
 		u = append(u[:126], 0)
@@ -407,6 +438,10 @@ func poller(cfg settings) {
 		nextConnect time.Time
 		lastConnErr string
 	)
+	var srv *serverWatcher // the other PC's /np file, shown in the tray when nothing plays here
+	if cfg.npServerFile != "" {
+		srv = &serverWatcher{path: cfg.npServerFile}
+	}
 	tick := time.NewTicker(pollEvery)
 	defer tick.Stop()
 
@@ -476,13 +511,18 @@ func poller(cfg settings) {
 			}
 			np.PosMs = posMs
 			nowPlaying.Set(np, show, time.Now())
+			if srv != nil && !show {
+				setOtherPC(srv.Song(time.Now()))
+			} else {
+				setOtherPC("")
+			}
 			if npw != nil {
-				line := ""
+				line, song := "", ""
 				if show {
-					line = npFormatLine(np, cfg.npFormat)
+					line, song = npFormatLine(np, cfg.npFormat), npTrackLines(np)
 				}
 				// Log a write problem once (e.g. the shared folder is unreachable), not every 2 s.
-				if err := npw.Update(line, time.Now()); err != nil {
+				if err := npw.Update(line, song, time.Now()); err != nil {
 					if err.Error() != npLastErr {
 						log.Println("Could not write the /np file (will keep trying):", err)
 						npLastErr = err.Error()
@@ -557,8 +597,8 @@ func poller(cfg settings) {
 		select {
 		case <-quitCh:
 			if npw != nil {
-				npw.lastWrite = time.Time{} // force the write
-				npw.Update("", time.Now())  // nothing playing once we're gone
+				npw.lastWrite = time.Time{}    // force the write
+				npw.Update("", "", time.Now()) // nothing playing once we're gone
 			}
 			if d.Connected() && shown {
 				d.SetActivity(nil)
@@ -588,7 +628,10 @@ func showMenu(hwnd uintptr) {
 		return
 	}
 	defer pDestroyMenu.Call(menu)
-	pAppendMenuW.Call(menu, mfString|mfGrayed, cmdStatus, uintptr(unsafe.Pointer(utf16Ptr(getStatus()))))
+	pAppendMenuW.Call(menu, mfString|mfGrayed, cmdStatus, uintptr(unsafe.Pointer(utf16Ptr(menuText(getStatus())))))
+	if o := getOtherPC(); o != "" {
+		pAppendMenuW.Call(menu, mfString|mfGrayed, cmdStatus, uintptr(unsafe.Pointer(utf16Ptr(menuText("Other PC: "+o)))))
+	}
 	pAppendMenuW.Call(menu, mfSeparator, 0, 0)
 	copyLabel, copyFlags := "Copy now playing", uintptr(mfString)
 	if copyCfg.hotkeyOn {

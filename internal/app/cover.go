@@ -24,7 +24,7 @@ import (
 // userAgent tells the cover sources which program asks, with a contact link
 // (MusicBrainz asks every program to do this).
 func userAgent() string {
-	return appName + "/1.0.0 ( https://github.com/FractalSauce01/WinFooPresence )"
+	return appName + "/1.1.0 ( https://github.com/FractalSauce01/WinFooPresence )"
 }
 
 const (

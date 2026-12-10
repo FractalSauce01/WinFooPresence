@@ -4,8 +4,8 @@
 1 24 "../../internal/app/app.manifest"
 
 1 VERSIONINFO
-FILEVERSION     1,0,0,0
-PRODUCTVERSION  1,0,0,0
+FILEVERSION     1,1,0,0
+PRODUCTVERSION  1,1,0,0
 FILEFLAGSMASK   0x3fL
 FILEFLAGS       0x0L
 FILEOS          0x40004L
@@ -18,12 +18,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName",      "FractalSauce"
             VALUE "FileDescription",  "FoobarPresence"
-            VALUE "FileVersion",      "1.0.0.0"
+            VALUE "FileVersion",      "1.1.0.0"
             VALUE "InternalName",     "FoobarPresence"
             VALUE "LegalCopyright",   "© 2026 FractalSauce"
             VALUE "OriginalFilename", "FoobarPresence.exe"
             VALUE "ProductName",      "FoobarPresence"
-            VALUE "ProductVersion",   "1.0.0.0"
+            VALUE "ProductVersion",   "1.1.0.0"
         END
     END
     BLOCK "VarFileInfo"

@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -109,5 +110,61 @@ func TestCopySourceLine(t *testing.T) {
 	c.Set(npInfo{}, false, now)
 	if got := c.Line("", server, now); got != "Now playing through Winamp: Server - Song" {
 		t.Errorf("stopped here: %q", got)
+	}
+}
+
+func TestNPFileSong(t *testing.T) {
+	now := time.Unix(1_800_000_000, 0)
+	stamp := strconv.FormatInt(now.Unix()-2, 10)
+	cases := []struct{ content, want string }{
+		{"Now playing through foobar2000: A - B [C] - 1:00\r\n" + stamp + "\r\nA - B\r\nfoobar2000\r\n", "A - B (foobar2000)"},
+		{"np: B\r\n" + stamp + "\r\nB\r\nYouTube\r\n", "B (YouTube)"},
+		{"np: A - B\r\n" + stamp + "\r\nA - B\r\n", "A - B"},
+		{"np: A - B\r\n" + stamp + "\r\n", "np: A - B"},         // the other PC runs 1.0.0
+		{"np: A - B\r\n" + stamp + "\r\n\r\n\r\n", "np: A - B"}, // no song lines
+		{"\r\n" + stamp + "\r\n", ""},                           // nothing plays there
+		{"np: A - B\r\n1\r\nA - B\r\nWinamp\r\n", ""},           // out of date
+	}
+	for _, c := range cases {
+		if got := npFileSong(c.content, now); got != c.want {
+			t.Errorf("npFileSong(%q) = %q; want %q", c.content, got, c.want)
+		}
+	}
+}
+
+func TestServerWatcher(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "np-server.txt")
+	w := &serverWatcher{path: path}
+	now := time.Now()
+	if got := w.Song(now); got != "" {
+		t.Fatalf("missing file: %q", got)
+	}
+	nw := &npWriter{path: path}
+	nw.Update("np: A - B", npTrackLines(npInfo{Source: "Winamp", Artist: "A", Title: "B"}), now)
+	if got := w.Song(now); got != "A - B (Winamp)" {
+		t.Fatalf("got %q", got)
+	}
+	// overwritten by the other PC: the new song shows
+	nw.Update("np: C - D, a longer line", npTrackLines(npInfo{Source: "foobar2000", Artist: "C", Title: "D"}), now.Add(time.Second))
+	if got := w.Song(now.Add(time.Second)); got != "C - D (foobar2000)" {
+		t.Fatalf("got %q", got)
+	}
+	// the other PC stopped writing: after a minute it no longer shows
+	if got := w.Song(now.Add(2 * time.Minute)); got != "" {
+		t.Fatalf("out of date file shown: %q", got)
+	}
+	os.Remove(path)
+	if got := w.Song(now); got != "" {
+		t.Fatalf("removed file shown: %q", got)
+	}
+}
+
+func TestMenuText(t *testing.T) {
+	if got := menuText("Simon & Garfunkel"); got != "Simon && Garfunkel" {
+		t.Errorf("got %q", got)
+	}
+	long := strings.Repeat("x", 150)
+	if got := []rune(menuText(long)); len(got) != 100 || got[99] != '…' {
+		t.Errorf("long text: %d runes", len(got))
 	}
 }
