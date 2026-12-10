@@ -223,7 +223,8 @@ np
     off  (default)
 @mirc|    on   keep nowplaying.txt up to date for the /np command in mIRC. It shows the same
 @nomirc|    on   keep nowplaying.txt up to date: line 1 is the /np line, line 2 the time it was
-@nomirc|         written (unix time). It shows the same
+@nomirc|         written (unix time), lines 3 and 4 the song (Artist - Title) and where
+@nomirc|         it plays. It shows the same
          as Discord: the music player first, otherwise the browser, e.g.
            Now playing through {{lastplayer}}: Artist - Song title [Album] - 3:21/7:45
            Now playing through YouTube: Channel - Video title - 12:03/1:58:20 - link
@@ -243,6 +244,11 @@ np_server_file
 @mirc|  The copy shortcut (np_copy_hotkey) uses it as well, when nothing plays on this PC.
 @nomirc|  The other PC's np_file, so the copy shortcut (np_copy_hotkey) can show that
 @nomirc|  music when nothing plays on this PC.
+  While nothing plays on this PC, the tray menu (right-click the music note) shows
+  that PC's song too, e.g. "Other PC: Artist - Song title ({{lastplayer}})". It is read
+  again each time the other PC rewrites the file, and disappears when that PC stops
+  playing or stops writing for a minute. The other PC needs np = on and version 1.1.0
+  or newer for the short "Artist - Song title"; an older version shows its /np line.
   Empty = only this PC.
 @mirc|
 @mirc|np_prefer

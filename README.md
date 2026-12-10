@@ -23,6 +23,7 @@ All three have the same features and share one browser extension. Only one of th
 - `/np` for mIRC, with your own line format, including the music on another PC through a shared folder
 - A settings window (tray icon > **Settings…**) that edits settings.ini for you
 - A shortcut (Ctrl+Alt+N by default) that copies the now-playing line to the clipboard as plain text, to paste anywhere
+- The tray menu shows what plays on your other PC (through `np_server_file` on a shared folder) while nothing plays on this one
 - No tracking. The extension only talks to the program on `127.0.0.1`, and the program only talks to Discord on your PC and to the cover sources you switch on
 
 ## Install

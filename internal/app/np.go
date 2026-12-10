@@ -5,6 +5,7 @@ package app
 
 import (
 	"fmt"
+	"log"
 	"net/url"
 	"os"
 	"regexp"
@@ -296,19 +297,39 @@ func cleanLink(raw, site string) string {
 
 // npWriter keeps nowplaying.txt up to date: line 1 = the /np text (empty when nothing
 // plays), line 2 = time of writing, so the mIRC script can tell if the app stopped.
+// Line 3 = "Artist - Title" and line 4 = the source (e.g. foobar2000), so the other PC's
+// tray menu can show the song whatever np_format is. Older readers only use lines 1 and 2.
 type npWriter struct {
 	path      string
 	lastLine  string
+	lastTrack string
 	lastWrite time.Time
 }
 
 const npRefresh = 5 * time.Second
 
-func (w *npWriter) Update(line string, now time.Time) error {
-	if line == w.lastLine && now.Sub(w.lastWrite) < npRefresh && !w.lastWrite.IsZero() {
+// npTrackLines is lines 3 and 4 of the /np file for what plays (empty when nothing plays).
+func npTrackLines(n npInfo) string {
+	title := ircSafe(n.Title)
+	if title == "" {
+		return ""
+	}
+	if a := ircSafe(n.Artist); a != "" {
+		title = a + " - " + title
+	}
+	return title + "\r\n" + ircSafe(n.Source) + "\r\n"
+}
+
+// Update writes line (the /np text) and track (npTrackLines) when they change, and
+// every npRefresh so readers can see the program still runs.
+func (w *npWriter) Update(line, track string, now time.Time) error {
+	if line == w.lastLine && track == w.lastTrack && now.Sub(w.lastWrite) < npRefresh && !w.lastWrite.IsZero() {
 		return nil
 	}
-	content := line + "\r\n" + strconv.FormatInt(now.Unix(), 10) + "\r\n"
+	if line == "" {
+		track = ""
+	}
+	content := line + "\r\n" + strconv.FormatInt(now.Unix(), 10) + "\r\n" + track
 	tmp := w.path + ".tmp"
 	if err := os.WriteFile(tmp, []byte(content), 0644); err != nil {
 		return err
@@ -320,7 +341,7 @@ func (w *npWriter) Update(line string, now time.Time) error {
 			return err
 		}
 	}
-	w.lastLine, w.lastWrite = line, now
+	w.lastLine, w.lastTrack, w.lastWrite = line, track, now
 	return nil
 }
 
@@ -407,4 +428,68 @@ func readNPFile(path string, now time.Time) (string, bool) {
 		return "", false
 	}
 	return npFileLine(string(data), now)
+}
+
+// npFileSong reads a /np file's content for the tray menu: "Artist - Title (source)"
+// from lines 3 and 4, or line 1 as it is when the other PC runs an older version.
+// Empty when nothing plays there or the file is out of date (see npFileLine).
+func npFileSong(content string, now time.Time) string {
+	line, ok := npFileLine(content, now)
+	if !ok {
+		return ""
+	}
+	lines := strings.Split(strings.ReplaceAll(content, "\r\n", "\n"), "\n")
+	if len(lines) < 3 || ircSafe(lines[2]) == "" {
+		return line
+	}
+	song := ircSafe(lines[2])
+	if len(lines) > 3 {
+		if src := ircSafe(lines[3]); src != "" {
+			song += " (" + src + ")"
+		}
+	}
+	return song
+}
+
+// serverWatcher follows the other PC's /np file (np_server_file). It only reads the
+// file again when its time or size changed, so a slow shared folder isn't read every round.
+type serverWatcher struct {
+	path    string
+	modTime time.Time
+	size    int64
+	content string
+	err     string // the last problem, logged once
+}
+
+// Song is what plays on the other PC now, or "" (see npFileSong).
+func (w *serverWatcher) Song(now time.Time) string {
+	fi, err := os.Stat(w.path)
+	if err == nil && (!fi.ModTime().Equal(w.modTime) || fi.Size() != w.size) {
+		var data []byte
+		if data, err = os.ReadFile(w.path); err == nil {
+			w.modTime, w.size, w.content = fi.ModTime(), fi.Size(), string(data)
+		}
+	}
+	if err != nil {
+		if err.Error() != w.err {
+			log.Println("Could not read the other PC's /np file (will keep trying):", err)
+			w.err = err.Error()
+		}
+		w.modTime, w.size, w.content = time.Time{}, 0, ""
+		return ""
+	}
+	if w.err != "" {
+		log.Println("Reading the other PC's /np file works again")
+		w.err = ""
+	}
+	return npFileSong(w.content, now)
+}
+
+// menuText makes s safe as a tray menu item: a single & would underline the next letter
+// (as in "Simon & Garfunkel"), so it's doubled, and long text is cut at 100 characters.
+func menuText(s string) string {
+	if r := []rune(s); len(r) > 100 {
+		s = string(r[:99]) + "…"
+	}
+	return strings.ReplaceAll(s, "&", "&&")
 }

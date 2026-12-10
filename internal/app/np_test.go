@@ -65,29 +65,30 @@ func TestNpWriter(t *testing.T) {
 	dir := t.TempDir()
 	w := &npWriter{path: filepath.Join(dir, "nowplaying.txt")}
 	now := time.Unix(1700000000, 0)
-	if err := w.Update("Now playing through Winamp: A - B - 0:01", now); err != nil {
+	song := npTrackLines(npInfo{Source: "Winamp", Artist: "A", Title: "B"})
+	if err := w.Update("Now playing through Winamp: A - B - 0:01", song, now); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(w.path)
-	if string(b) != "Now playing through Winamp: A - B - 0:01\r\n1700000000\r\n" {
+	if string(b) != "Now playing through Winamp: A - B - 0:01\r\n1700000000\r\nA - B\r\nWinamp\r\n" {
 		t.Fatalf("file: %q", b)
 	}
 	// same line soon after: not rewritten
-	w.Update("Now playing through Winamp: A - B - 0:01", now.Add(time.Second))
+	w.Update("Now playing through Winamp: A - B - 0:01", song, now.Add(time.Second))
 	b, _ = os.ReadFile(w.path)
 	if !strings.Contains(string(b), "1700000000") {
 		t.Fatal("rewritten too early")
 	}
 	// same line after 5 s: rewritten so mIRC knows the app still runs
-	w.Update("Now playing through Winamp: A - B - 0:01", now.Add(6*time.Second))
+	w.Update("Now playing through Winamp: A - B - 0:01", song, now.Add(6*time.Second))
 	b, _ = os.ReadFile(w.path)
 	if !strings.Contains(string(b), "1700000006") {
 		t.Fatalf("heartbeat missing: %q", b)
 	}
 	// nothing playing: empty first line
-	w.Update("", now.Add(7*time.Second))
+	w.Update("", "", now.Add(7*time.Second))
 	b, _ = os.ReadFile(w.path)
-	if !strings.HasPrefix(string(b), "\r\n") {
+	if string(b) != "\r\n1700000007\r\n" {
 		t.Fatalf("empty line expected: %q", b)
 	}
 	if _, err := os.Stat(w.path + ".tmp"); err == nil {
